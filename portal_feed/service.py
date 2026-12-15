@@ -167,6 +167,18 @@ def config_from_env():
     }
 
 
+def load_optional_customer_map(path):
+    """Load the Freshdesk-to-Sugar map if present; otherwise start without it.
+
+    The map holds customer data, so it is not in the repo. Without it the
+    Freshdesk lookup returns no linked Sugar accounts, but the CDS feed still works.
+    """
+    if not os.path.exists(path):
+        log.warning("customer map not found at %s; starting without Freshdesk-to-Sugar links", path)
+        return {}, {}
+    return load_customer_map(path)
+
+
 def main():
     logging.basicConfig(level=logging.INFO)
     cfg = config_from_env()
@@ -176,7 +188,7 @@ def main():
                         cfg["sugar_username"], cfg["sugar_password"]) if cfg["sugar_base_url"] else None
     service = FeedService(cds, FeedCache(cfg["cache_ttl"]), cfg["include_deprecated"],
                           freshdesk=freshdesk, sugar=sugar,
-                          customer_map=load_customer_map(cfg["customer_map_path"]))
+                          customer_map=load_optional_customer_map(cfg["customer_map_path"]))
     server = ThreadingHTTPServer(("0.0.0.0", cfg["port"]), make_handler(service, cfg["api_token"]))
     log.info("listening on %s", cfg["port"])
     server.serve_forever()
