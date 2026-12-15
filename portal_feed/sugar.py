@@ -22,7 +22,7 @@ class SugarClient:
 
     def _auth_headers(self):
         if not self._token or time.time() > self._expires_at - 60:
-            data = request_json("POST", f"{self.base_url}{API}/oauth2/token", body=self._creds)
+            data = request_json("POST", f"{self.base_url}{API}/oauth2/token", form=self._creds)
             self._token = data["access_token"]
             self._expires_at = time.time() + int(data.get("expires_in", 3600))
         return {"Authorization": f"Bearer {self._token}"}
