@@ -121,3 +121,20 @@ class SugarRelatedTests(unittest.TestCase):
         url = rj.call_args_list[1].args[1]
         self.assertIn("/Builds/b1/link/scans_build_pinfo_product_information", url)
         self.assertIn("fields=name", url)
+
+
+from portal_feed import release_notes  # noqa: E402
+
+
+class ReleaseNotesTests(unittest.TestCase):
+    def test_notes_fetched_per_build_and_blanks_dropped(self):
+        client = mock.Mock()
+        client.related.side_effect = [
+            [{"release_latest_notes_c": " Fixed X "}, {"release_latest_notes_c": "  "}],
+            [],
+        ]
+        out = release_notes.notes_for_builds(client, ["b1", "b2"])
+        self.assertEqual(out, {"b1": ["Fixed X"], "b2": []})
+        first = client.related.call_args_list[0]
+        self.assertEqual(first.args, ("Builds", "b1", release_notes.LINK))
+        self.assertIn(release_notes.NOTES_FIELD, first.kwargs["fields"])
