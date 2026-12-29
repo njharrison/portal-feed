@@ -18,3 +18,16 @@ class FreshdeskClient:
             "domains": data.get("domains") or [],
             "description": data.get("description"),
         }
+
+    def tickets(self, company_id, per_page=30):
+        """Public-safe ticket summaries for one company. No bodies or requester details."""
+        data = request_json(
+            "GET",
+            f"{self.base_url}/api/v2/tickets?company_id={int(company_id)}&per_page={int(per_page)}",
+            headers=self._headers,
+        ) or []
+        return [
+            {"id": t.get("id"), "subject": t.get("subject"), "status": t.get("status"),
+             "updated_at": t.get("updated_at")}
+            for t in data
+        ]
