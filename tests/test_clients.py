@@ -7,11 +7,9 @@ from portal_feed.http_json import UpstreamError
 from portal_feed.mapping import load_customer_map
 from portal_feed.service import FeedService, FeedCache
 
-MAP = os.path.join(os.environ.get("PORTAL_FEED_TEST_DATA", os.path.join(os.path.dirname(__file__), "..", "data")), "freshdesk_map.csv")
-HAVE_MAP = os.path.exists(MAP)
+MAP = os.path.join(os.path.dirname(__file__), "..", "data", "freshdesk_map.csv")
 
 
-@unittest.skipUnless(HAVE_MAP, "customer map not present (set PORTAL_FEED_TEST_DATA)")
 class MappingTests(unittest.TestCase):
     def test_counts_match_reviewed_map(self):
         f2s, s2f = load_customer_map(MAP)
@@ -50,7 +48,6 @@ class SugarTests(unittest.TestCase):
         self.assertEqual(rj.call_args_list[0].args[1], "https://x.sugaropencloud.eu/rest/v11_8/oauth2/token")
 
 
-@unittest.skipUnless(HAVE_MAP, "customer map not present (set PORTAL_FEED_TEST_DATA)")
 class CustomerTests(unittest.TestCase):
     def test_customer_lookup_returns_company_and_accounts(self):
         f2s, s2f = load_customer_map(MAP)
@@ -70,3 +67,43 @@ class CustomerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from portal_feed import jira  # noqa: E402
+
+
+class JiraTests(unittest.TestCase):
+    def test_key_from_build_url(self):
+        self.assertEqual(jira.issue_key_from_url("https://rfpro.atlassian.net/browse/rfp-42"), "RFP-42")
+        self.assertIsNone(jira.issue_key_from_url("https://example.com/nothing"))
+        self.assertIsNone(jira.issue_key_from_url(None))
+
+    def test_issue_parsed_and_auth_sent(self):
+        client = jira.JiraClient("https://rfpro.atlassian.net/", "a@b.c", "TOK")
+        payload = {"key": "RFP-42", "fields": {
+            "summary": "Build 2027.1", "status": {"name": "Done"},
+            "fixVersions": [{"name": "2027.1"}], "updated": "2026-12-01T10:00:00.000+0000"}}
+        with mock.patch.object(jira, "request_json", return_value=payload) as rj:
+            i = client.issue("rfp-42")
+        self.assertEqual(i["status"], "Done")
+        self.assertEqual(i["fix_versions"], ["2027.1"])
+        self.assertEqual(i["url"], "https://rfpro.atlassian.net/browse/RFP-42")
+        self.assertIn("/rest/api/3/issue/RFP-42?fields=", rj.call_args.args[1])
+        self.assertTrue(rj.call_args.kwargs["headers"]["Authorization"].startswith("Basic "))
+
+    def test_rejects_bad_key_without_calling_jira(self):
+        client = jira.JiraClient("https://x.atlassian.net", "a", "b")
+        with mock.patch.object(jira, "request_json") as rj:
+            with self.assertRaises(ValueError):
+                client.issue("x; drop")
+        rj.assert_not_called()
+
+
+class FreshdeskTicketTests(unittest.TestCase):
+    def test_tickets_strip_bodies_and_requesters(self):
+        client = freshdesk.FreshdeskClient("https://example.freshdesk.com", "KEY")
+        raw = [{"id": 1, "subject": "Help", "status": 2, "updated_at": "t", "description": "secret", "requester_id": 9}]
+        with mock.patch.object(freshdesk, "request_json", return_value=raw) as rj:
+            out = client.tickets(7)
+        self.assertEqual(out, [{"id": 1, "subject": "Help", "status": 2, "updated_at": "t"}])
+        self.assertIn("company_id=7", rj.call_args.args[1])
