@@ -38,3 +38,15 @@ class SugarClient:
             body["fields"] = fields
         data = request_json("POST", f"{self.base_url}{API}/{module}/filter", headers=self._auth_headers(), body=body)
         return data.get("records", [])
+
+    def related(self, module, record_id, link, fields=None, max_num=200):
+        """Records linked to one record through a relationship name (e.g. a Build's Product Info link)."""
+        qs = f"?max_num={int(max_num)}"
+        if fields:
+            qs += f"&fields={','.join(fields)}"
+        data = request_json(
+            "GET",
+            f"{self.base_url}{API}/{module}/{record_id}/link/{link}{qs}",
+            headers=self._auth_headers(),
+        )
+        return (data or {}).get("records", [])

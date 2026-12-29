@@ -107,3 +107,17 @@ class FreshdeskTicketTests(unittest.TestCase):
             out = client.tickets(7)
         self.assertEqual(out, [{"id": 1, "subject": "Help", "status": 2, "updated_at": "t"}])
         self.assertIn("company_id=7", rj.call_args.args[1])
+
+
+class SugarRelatedTests(unittest.TestCase):
+    def test_related_uses_link_path_and_returns_records(self):
+        client = sugar.SugarClient("https://x.sugaropencloud.eu", "id", "secret", "u", "p")
+        with mock.patch.object(sugar, "request_json", side_effect=[
+            {"access_token": "T", "expires_in": 3600},
+            {"records": [{"id": "pi1"}]},
+        ]) as rj:
+            out = client.related("Builds", "b1", "scans_build_pinfo_product_information", fields=["name"])
+        self.assertEqual(out, [{"id": "pi1"}])
+        url = rj.call_args_list[1].args[1]
+        self.assertIn("/Builds/b1/link/scans_build_pinfo_product_information", url)
+        self.assertIn("fields=name", url)
