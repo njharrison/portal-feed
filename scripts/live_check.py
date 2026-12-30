@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Read-only live check of Sugar, Jira and Freshdesk. Run on a machine that can reach them.
 
-Credentials come from environment variables only (never pass them as arguments).
+Credentials come from environment variables, or from a local .env file (git-ignored).
+Never pass them as arguments.
 Prints counts and short field previews, never tokens or passwords.
 
 Usage (example):
@@ -18,6 +19,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from portal_feed import freshdesk, jira, release_notes, sugar  # noqa: E402
+from portal_feed.envfile import load_env_file  # noqa: E402
 from portal_feed.http_json import UpstreamError  # noqa: E402
 
 
@@ -39,6 +41,7 @@ def step(label, fn):
 
 
 def main():
+    load_env_file()
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", required=True, help="Sugar Build record ID")
     ap.add_argument("--company", help="Freshdesk company ID (optional)")
